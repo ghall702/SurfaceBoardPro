@@ -12,7 +12,10 @@ async function until(fn, ms = 15000, step = 50) { const t = Date.now(); while (D
 
 /** A pupil's board: same channel name and settings as the website's student board. */
 function pupil(rtUrl, id) {
-  const client = createClient(rtUrl, "mock", { auth: { persistSession: false, autoRefreshToken: false }, realtime: { params: { eventsPerSecond: 60 } } });
+  // (Node's realtime client doesn't always reconnect its socket after an outage, so the simulated
+  // pupil starts a fresh client each time; the board under test uses the browser one, unchanged.)
+  const mk = () => createClient(rtUrl, "mock", { auth: { persistSession: false, autoRefreshToken: false }, realtime: { params: { eventsPerSecond: 60 } } });
+  let client = mk();
   const got = []; let ch; let subscribed = false; let joins = 0; let dead = false;
   const open = () => {
     const c = client.channel(`wb-mock-${id}`, { config: { broadcast: { self: false, ack: false } } });
@@ -21,7 +24,7 @@ function pupil(rtUrl, id) {
       if (c !== ch || dead) return;
       subscribed = st === "SUBSCRIBED";
       if (subscribed) { joins++; c.send({ type: "broadcast", event: "m", payload: { t: "orientation", portrait: false, vw: 1180, vh: 820 } }); }
-      if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") setTimeout(() => { if (dead) return; const old = ch; ch = undefined; client.removeChannel(old).finally(() => !dead && open()); }, 1000);
+      if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") { if (c.retrying) return; c.retrying = true; setTimeout(() => { if (dead) return; const old = client; ch = undefined; old.removeAllChannels().finally(() => { old.realtime.disconnect(); if (dead) return; client = mk(); open(); }); }, 1000); }
     });
     ch = c;
   };
@@ -118,6 +121,9 @@ function pupil(rtUrl, id) {
   await ben.write("ben-1", 6, { color: "#2563eb" });
   t = await until(async () => (await dbg()).objects.some(o => o.id === "ben-1" && o.owner === "stu2"));
   check("Live writing works again after the outage", t >= 0, `${t} ms`);
+
+  // Pupils' boards save their own strokes on the website; the stand-in website stores them the same way.
+  await page.evaluate(() => { for (const o of window.__wbDebug.objects()) if (o.owner && o.owner !== "pro") window.__mockObjects.set(o.id, o); });
 
   // 9. Pupil without permission to draw: teacher sees it, but it isn't kept or relayed.
   await page.evaluate(() => { window.__mockParts = window.__mockParts.map(p => p.id === "stu2" ? { ...p, canDraw: false } : p); });

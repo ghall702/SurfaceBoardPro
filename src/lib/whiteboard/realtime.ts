@@ -43,7 +43,7 @@ export function joinChannel(name: string, onMsg: (m: Msg) => void, onStatus: (ok
           if (dead) return;
           const old = cur; cur = undefined;
           if (old) void rt().removeChannel(old).finally(() => { if (!dead) open(); }); else open();
-        }, Math.min(8000, 1000 * 2 ** tries++));
+        }, Math.min(4000, 1000 * 2 ** tries++)); // retry 1 s, 2 s, then every 4 s
       }
     });
     cur = ch;
