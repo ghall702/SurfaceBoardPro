@@ -1,3 +1,4 @@
+import "./calculator.css";
 import { useEffect, useRef, type ReactNode } from "react";
 import {
   ARITY, FN_KEYS, NUM_KEYS, TOP_KEYS, cursorIndex, fieldsOf, menuView, statCols, tableRows, templateBounds, outText, numOut,

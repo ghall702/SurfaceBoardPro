@@ -1,0 +1,72 @@
+/* Calculator look (dark body, solar panel, LCD, keys). Written for the app because the website's own
+   calculator styles weren't in the Lovable export; the markup and class names are the website's. */
+.calc-body {
+  background: linear-gradient(180deg, #3a3f47 0%, #2a2e35 45%, #23272d 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 -2px 6px rgb(0 0 0 / 0.45), 0 10px 26px rgb(15 23 42 / 0.35);
+  color: #e5e7eb;
+}
+.calc-logo { color: #f3f4f6; }
+.calc-model { color: #cbd5e1; }
+.calc-vpam { color: #94a3b8; }
+
+.calc-solar { background: #2b1d17; box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.6); gap: 1px; padding: 1px; }
+.calc-solar-cell { background: linear-gradient(160deg, #5a3b2c, #3a261d 60%, #4a3124); }
+
+.calc-bezel { background: #1b1e23; box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.6), 0 1px 0 rgb(255 255 255 / 0.06); }
+.calc-screen {
+  --calc-ink-strength: 75%;
+  background: linear-gradient(180deg, #c9d3bd, #b9c4ad);
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.35);
+  color: color-mix(in srgb, #111a10 var(--calc-ink-strength), transparent);
+}
+.calc-ink-bg { background: color-mix(in srgb, #111a10 var(--calc-ink-strength), transparent); }
+.calc-ink-border { border-color: color-mix(in srgb, #111a10 var(--calc-ink-strength), transparent); }
+
+/* keys */
+.calc-key {
+  border: 1px solid rgb(0 0 0 / 0.55);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 2px 0 rgb(0 0 0 / 0.55);
+  transition: transform 0.06s, box-shadow 0.06s, filter 0.1s;
+}
+.calc-key[data-tone="mod"] { background: linear-gradient(#4b5260, #3b414c); color: #e5e7eb; border-radius: 999px; }
+.calc-key[data-tone="fn"] { background: linear-gradient(#22262c, #181b20); color: #f3f4f6; }
+.calc-key[data-tone="num"] { background: linear-gradient(#e9eaec, #cfd2d6); color: #111827; }
+.calc-key[data-tone="del"] { background: linear-gradient(#3b82f6, #2563eb); color: #fff; }
+.calc-key[data-id="shift"] { color: #fbbf24; }
+.calc-key[data-id="alpha"] { color: #f87171; }
+.calc-key:hover { filter: brightness(1.08); }
+.calc-key.calc-lit { box-shadow: 0 0 0 2px #fbbf24, 0 2px 0 rgb(0 0 0 / 0.55); }
+.calc-key.calc-pressed, .calc-key:active { transform: translateY(2px); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 rgb(0 0 0 / 0); }
+.calc-shift-label { color: #fbbf24; }
+.calc-alpha-label { color: #f87171; }
+
+/* REPLAY pad */
+.calc-replay {
+  background: radial-gradient(circle at 50% 40%, #4b5260, #2f343c 70%);
+  border: 1px solid rgb(0 0 0 / 0.6);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15), 0 2px 0 rgb(0 0 0 / 0.55);
+  color: #e5e7eb;
+}
+.calc-replay-arrow { width: 26px; height: 26px; border-radius: 999px; color: #e5e7eb; }
+.calc-replay-arrow:hover { background: rgb(255 255 255 / 0.08); }
+
+/* maths on the LCD */
+.calc-fraction { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 0.12em; line-height: 1.05; }
+.calc-numerator { padding: 0 0.15em; border-bottom: 1.5px solid currentColor; }
+.calc-denominator { padding: 0 0.15em; }
+.calc-root { display: inline-flex; align-items: flex-start; }
+.calc-radical { margin-right: -0.05em; }
+.calc-radicand { border-top: 1.5px solid currentColor; padding: 0 0.1em; }
+.calc-index { font-size: 0.6em; margin-right: -0.3em; }
+.calc-sup { font-size: 0.65em; vertical-align: super; }
+.calc-sub { font-size: 0.65em; vertical-align: sub; }
+.calc-abs { border-left: 1.5px solid currentColor; border-right: 1.5px solid currentColor; padding: 0 0.15em; }
+.calc-placeholder { display: inline-block; width: 0.55em; height: 0.8em; border: 1px dashed currentColor; vertical-align: middle; opacity: 0.6; }
+.calc-recdot { position: relative; }
+.calc-recdot::after { content: ""; position: absolute; left: 50%; top: -0.15em; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: currentColor; }
+.calc-cell-on { background: currentColor; color: #c9d3bd; }
+.calc-caret, .calc-caret-over { display: inline-block; vertical-align: middle; background: currentColor; animation: calc-blink 1s steps(1) infinite; }
+.calc-caret { width: 2px; height: 1em; margin: 0 -1px; }
+.calc-caret-over { width: 0.55em; height: 2px; vertical-align: bottom; }
+@keyframes calc-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .calc-caret, .calc-caret-over { animation: none; } }

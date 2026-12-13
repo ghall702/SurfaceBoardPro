@@ -15,7 +15,7 @@ use tokio::sync::{oneshot, Notify};
 mod updater;
 
 const DEFAULT_BASE: &str = "https://georgehalltuition.com/api/public/whiteboard";
-/// How the app identifies itself (see docs/LOVABLE-APP-IDENTIFICATION.md). Deliberately has no "Edg/" token.
+/// How the app identifies itself (see docs/WEBSITE-CHANGES.md). Deliberately has no "Edg/" token.
 pub const USER_AGENT: &str = "GHTWhiteboardPro/1.0 (Windows; Surface Pen) WhiteboardProApp";
 pub const CLIENT_HEADER: &str = "X-GHT-Client";
 pub const CLIENT_VALUE: &str = "whiteboard-pro-windows";

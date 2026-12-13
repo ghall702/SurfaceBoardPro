@@ -1272,7 +1272,7 @@ export function ProBoard({ initial, onEnded, onSignOut }: { initial: ProInitial;
 
       {splitUnsupported && (
         <div className="absolute bottom-20 left-1/2 z-40 flex max-w-xl -translate-x-1/2 items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-950 shadow-lg">
-          <span>Split view, Hangman and Student tools show live, but the website can't save them yet, so pupils may flip back after a moment. Ask Lovable to add the <b>POST /split</b> endpoint (see <b>website-patch/</b>) to fix this.</span>
+          <span>Split view, Hangman and Student tools show live, but the website didn't save them, so pupils may flip back after a moment. The website needs its <b>POST /split</b> endpoint (see docs/WEBSITE-CHANGES.md).</span>
           <button onClick={() => setSplitUnsupported(false)} className="rounded-full border border-amber-300 px-2 py-0.5 font-semibold">OK</button>
         </div>
       )}

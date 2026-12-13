@@ -3,6 +3,8 @@ name: Windows build
 on:
   push:
     branches: ['**']
+    # Docs and screenshots don't need a new version of the app.
+    paths-ignore: ['**.md', 'docs/**']
   pull_request:
   workflow_dispatch:
 
@@ -60,8 +62,9 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
           $setup = Get-ChildItem "src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe" | Select-Object -First 1
-          Copy-Item $setup.FullName "out/WhiteboardPro-${{ env.APP_VERSION }}-${{ matrix.arch }}-setup.exe"
-          Copy-Item "src-tauri/target/${{ matrix.target }}/release/whiteboard-pro.exe" "out/WhiteboardPro-${{ env.APP_VERSION }}-${{ matrix.arch }}-portable.exe"
+          # Fixed names, so .../releases/latest/download/WhiteboardPro-x64-setup.exe always gets the newest.
+          Copy-Item $setup.FullName "out/WhiteboardPro-${{ matrix.arch }}-setup.exe"
+          Copy-Item "src-tauri/target/${{ matrix.target }}/release/whiteboard-pro.exe" "out/WhiteboardPro-${{ matrix.arch }}-portable.exe"
           Get-ChildItem out | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
         with:
@@ -87,9 +90,10 @@ jobs:
           name: Whiteboard Pro ${{ env.APP_VERSION }}
           target_commitish: ${{ github.sha }}
           body: |
-            Built from ${{ github.ref_name }} @ ${{ github.sha }}.
-            Install: download WhiteboardPro-${{ env.APP_VERSION }}-x64-setup.exe (or -arm64-setup.exe on an ARM Surface).
-            Installed copies offer this update automatically.
+            **Install:** download `WhiteboardPro-x64-setup.exe` (most Surfaces) or `WhiteboardPro-arm64-setup.exe` (Snapdragon Surfaces) and run it.
+            Already installed? The app offers this update by itself when it opens.
+
+            Built from `${{ github.ref_name }}` at ${{ github.sha }}.
           prerelease: false
           make_latest: true
           files: out/*.exe

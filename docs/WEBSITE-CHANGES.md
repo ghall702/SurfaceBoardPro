@@ -1,6 +1,6 @@
 # Instructions for Lovable (website changes for the Windows app)
 
-> **Status: done.** Lovable has made all of these changes (see `reference/docs/WHITEBOARD-API.md`). Kept for the record.
+> **Status: done.** Lovable has made all of these changes (see `WHITEBOARD-API.md`). Kept for the record.
 
 Paste the sections below into Lovable. Section 1 matters only if the "no Microsoft Edge" check could
 ever reach the API. Section 2 is needed for Split view, Hangman and Student tools to save from the app.

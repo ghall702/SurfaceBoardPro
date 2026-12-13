@@ -67,6 +67,6 @@ export function mockBridge(): Bridge {
     onSessionGone: () => () => {},
     onCloseRequested: () => () => {},
     quit: async () => true,
-    update: { check: async () => ({ current: "1.0.0", latest: "1.0.0", available: false, installable: false, page: "", notes: "" }), install: async () => true, openPage: async () => true },
+    update: { check: async () => (window as unknown as { __mockUpdate?: never }).__mockUpdate ?? ({ current: "1.0.0", latest: "1.0.0", available: false, installable: false, page: "", notes: "" }), install: async () => true, openPage: async () => true },
   };
 }

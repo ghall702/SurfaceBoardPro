@@ -10,7 +10,7 @@ I'd like a **fully native Windows version** of my teaching whiteboard, "Whiteboa
 
 1. **ghall702/SurfaceBoardPro**, branch `claude/serene-carson-rq8c2a`, is a working Tauri + WebView2 version of this app. Treat it as the **behaviour spec**: the native app must do everything it does, look the same and talk to the website the same way. Read these files in particular:
    - `README.md`: the features, the reliability rules and the identification markers.
-   - `reference/docs/WHITEBOARD-API.md`: the full website API (device-key REST at `https://georgehalltuition.com/api/public/whiteboard/*`, `Authorization: Bearer ghwb_…`), plus the realtime channels.
+   - `docs/WHITEBOARD-API.md`: the full website API (device-key REST at `https://georgehalltuition.com/api/public/whiteboard/*`, `Authorization: Bearer ghwb_…`), plus the realtime channels.
    - `src/lib/whiteboard/core.ts`: the board object format (strokes, shapes, text, images, pages), pens, pattern pens, the perfect-freehand stroke outline, and the colours. **Objects must be byte-compatible**, because students on the website see and edit the same board live.
    - `src/components/whiteboard/pro-board.tsx`: the teacher board (toolbar, pages, students, split, eyes-on-me, worksheets, calculator, hangman, PDF import/export, check-in indicator, outbox pill).
    - `src/components/whiteboard/board-page.tsx` and `src/lib/whiteboard/pen.ts`: the pen, eraser, touch and palm routing.
@@ -55,5 +55,5 @@ I'd like a **fully native Windows version** of my teaching whiteboard, "Whiteboa
 3. Write **xUnit tests** for the outbox rules, the input routing (pen, eraser, palm and gesture decisions), perfect-freehand output against values taken from the JS version, and the object JSON round-trip against samples from `core.ts`.
 4. Add **GitHub Actions** (based on NativeWrite's workflow) that build and test on `windows-latest` and package **x64 and ARM64** (my Surface may be ARM). Produce an MSIX, or an unpackaged self-contained zip plus an installer, and attach them to a release on `v*` tags.
 5. You're on Linux, so you can't run WinUI. Keep the core logic (API, outbox, routing, geometry, JSON) in a plain `net8.0` class library so it builds and tests on Linux. Let CI on Windows verify the UI project.
-6. Don't change the website. If something needs the website to change, write it in `website-patch/LOVABLE-INSTRUCTIONS.md` and tell me.
+6. Don't change the website. If something needs the website to change, write it in `docs/WEBSITE-CHANGES.md` and tell me.
 7. Don't use the real Microsoft Copilot logo unless I supply the file. Use a neutral placeholder.
