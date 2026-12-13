@@ -3,12 +3,14 @@ name: Windows build
 on:
   push:
     branches: ['**']
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
+
+env:
+  APP_VERSION: 1.0.${{ github.run_number }}
 
 jobs:
   test:
@@ -47,21 +49,47 @@ jobs:
             src-tauri/target
           key: cargo-${{ matrix.target }}-${{ hashFiles('src-tauri/Cargo.lock') }}
       - run: npm ci
+      # Every build gets version 1.0.<run number>; the app's updater compares it with GitHub's latest release.
       - name: Build app and installer
-        run: npx tauri build --target ${{ matrix.target }}
+        shell: pwsh
+        run: |
+          '{"version":"${{ env.APP_VERSION }}"}' | Out-File -Encoding ascii version.json
+          npx tauri build --target ${{ matrix.target }} --config version.json
       - name: Collect files
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
-          Copy-Item "src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe" out/
-          Copy-Item "src-tauri/target/${{ matrix.target }}/release/whiteboard-pro.exe" "out/WhiteboardPro-portable-${{ matrix.arch }}.exe"
+          $setup = Get-ChildItem "src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe" | Select-Object -First 1
+          Copy-Item $setup.FullName "out/WhiteboardPro-${{ env.APP_VERSION }}-${{ matrix.arch }}-setup.exe"
+          Copy-Item "src-tauri/target/${{ matrix.target }}/release/whiteboard-pro.exe" "out/WhiteboardPro-${{ env.APP_VERSION }}-${{ matrix.arch }}-portable.exe"
           Get-ChildItem out | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
         with:
           name: WhiteboardPro-${{ matrix.arch }}
           path: out/*.exe
-      - name: Attach to release (version tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+
+  # Every successful push build becomes a GitHub Release, so releases/latest always has the newest
+  # installers. The app checks it when it opens and offers the update (verified by SHA-256).
+  release:
+    needs: package
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
         with:
+          pattern: WhiteboardPro-*
+          path: out
+          merge-multiple: true
+      - run: ls -la out
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.APP_VERSION }}
+          name: Whiteboard Pro ${{ env.APP_VERSION }}
+          target_commitish: ${{ github.sha }}
+          body: |
+            Built from ${{ github.ref_name }} @ ${{ github.sha }}.
+            Install: download WhiteboardPro-${{ env.APP_VERSION }}-x64-setup.exe (or -arm64-setup.exe on an ARM Surface).
+            Installed copies offer this update automatically.
+          prerelease: false
+          make_latest: true
           files: out/*.exe

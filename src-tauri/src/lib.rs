@@ -12,6 +12,8 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::{oneshot, Notify};
 
+mod updater;
+
 const DEFAULT_BASE: &str = "https://georgehalltuition.com/api/public/whiteboard";
 /// How the app identifies itself (see docs/LOVABLE-APP-IDENTIFICATION.md). Deliberately has no "Edg/" token.
 pub const USER_AGENT: &str = "GHTWhiteboardPro/1.0 (Windows; Surface Pen) WhiteboardProApp";
@@ -288,6 +290,40 @@ fn percent_decode(s: &str) -> String {
 #[tauri::command]
 fn quit_now(app: AppHandle) { app.exit(0); }
 
+#[tauri::command]
+async fn update_check(app: AppHandle, st: State<'_, Arc<AppState>>) -> Result<updater::UpdateInfo, String> {
+    let current = app.package_info().version.to_string();
+    let r = updater::fetch_latest(&st.client).await?;
+    Ok(updater::info(&current, Some(&r)))
+}
+
+/// Downloads, verifies and starts the installer, then exits so it can replace the app (it relaunches it).
+/// Refuses while drawings are still waiting to be saved, so nothing is lost.
+#[tauri::command]
+async fn update_install(app: AppHandle, st: State<'_, Arc<AppState>>) -> Result<(), String> {
+    if !st.outbox.lock().unwrap().is_empty() { return Err("Some changes are still being saved to the website. Try again in a moment.".into()); }
+    let current = app.package_info().version.to_string();
+    let r = updater::fetch_latest(&st.client).await?;
+    if !updater::info(&current, Some(&r)).installable { return Err("This copy can't update itself. Download the new version from GitHub.".into()); }
+    let file = updater::download(&st.client, &r, &st.dir).await?;
+    if !st.outbox.lock().unwrap().is_empty() { return Err("Some changes are still being saved to the website. Try again in a moment.".into()); }
+    // /P = passive (progress bar only), /R = relaunch Whiteboard Pro when done (Tauri's NSIS installer).
+    std::process::Command::new(&file).args(["/P", "/R"]).spawn().map_err(|e| e.to_string())?;
+    app.exit(0);
+    Ok(())
+}
+
+/// Opens the GitHub releases page in the default browser (for the portable copy). Only that page.
+#[tauri::command]
+fn open_releases(url: String) -> Result<(), String> {
+    if !url.starts_with("https://github.com/ghall702/SurfaceBoardPro/") { return Err("Not allowed".into()); }
+    #[cfg(windows)]
+    { std::process::Command::new("explorer").arg(&url).spawn().map_err(|e| e.to_string())?; }
+    #[cfg(not(windows))]
+    { std::process::Command::new("xdg-open").arg(&url).spawn().map_err(|e| e.to_string())?; }
+    Ok(())
+}
+
 fn keep_awake_thread() -> std::sync::mpsc::Sender<bool> {
     let (tx, rx) = std::sync::mpsc::channel::<bool>();
     std::thread::spawn(move || {
@@ -338,7 +374,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             key_status, key_set, key_clear, api_read, api_now, api_write, outbox_pending, outbox_size, outbox_clear, outbox_kick,
-            net_ping, board_active, save_file, quit_now
+            net_ping, board_active, save_file, quit_now, update_check, update_install, open_releases
         ])
         .run(tauri::generate_context!())
         .expect("error while running Whiteboard Pro");

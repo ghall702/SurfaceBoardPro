@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { getPrefs, onPrefs, setPrefs, isBarrel, isEraser, type BarrelAction, type PenPrefs } from "@/lib/whiteboard/pen";
 import { bridge } from "@/lib/whiteboard/api";
 import type { KeyStatus } from "@/lib/bridge";
+import { checkNow, getUpdatePrefs, setUpdatePrefs } from "@/lib/updates";
 
 /** Pen & app settings, with a test pad that shows exactly what Windows reports for the pen, eraser and fingers. */
 export function SettingsDialog({ onClose, onSignOut }: { onClose: () => void; onSignOut: () => void }) {
@@ -49,6 +50,8 @@ export function SettingsDialog({ onClose, onSignOut }: { onClose: () => void; on
         </div>
         <button onClick={async () => { if (!confirm("Remove the whiteboard key from this computer? You'll need to paste a key again.")) return; await bridge().key.clear(); onSignOut(); }}
           className="mt-3 w-full rounded-full border border-red-200 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">Remove key from this computer</button>
+
+        <Updates />
       </div>
     </div>
   );
@@ -83,5 +86,25 @@ function TestPad() {
     <div ref={ref} className="mt-2 grid h-28 place-items-center rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 px-4 text-center text-sm font-semibold text-primary" style={{ touchAction: "none" }}>
       {info}
     </div>
+  );
+}
+
+function Updates() {
+  const [auto, setAuto] = useState(getUpdatePrefs().auto);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <p className="mt-5 text-xs font-semibold uppercase text-muted-foreground">Updates</p>
+      <Toggle label="Check for updates when the app opens" on={auto} onClick={() => { setUpdatePrefs({ auto: !auto }); setAuto(!auto); }} />
+      <button disabled={busy} onClick={async () => {
+        setBusy(true); setMsg(null);
+        try { const u = await checkNow(); setMsg(u.available ? `Version ${u.latest} is available (you have ${u.current}). See the card in the corner.` : `You're up to date (version ${u.current}).`); }
+        catch { setMsg("Couldn't reach GitHub. Check the internet connection and try again."); }
+        setBusy(false);
+      }} className="mt-2 w-full rounded-full border py-2 text-sm font-semibold hover:bg-muted">{busy ? "Checking…" : "Check for updates now"}</button>
+      {msg && <p className="mt-2 text-xs text-muted-foreground">{msg}</p>}
+      <p className="mt-2 text-xs text-muted-foreground">Updates come from Whiteboard Pro's GitHub releases. You're always asked first, drawings are saved before installing, and the download is checked against GitHub's published checksum.</p>
+    </>
   );
 }

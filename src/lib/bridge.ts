@@ -7,6 +7,8 @@ export type Result = { status: number; body: unknown };
 export type KeyStatus = { hasKey: boolean; baseUrl: string; device: string | null; encrypted: boolean };
 type Off = () => void;
 
+export type UpdateInfo = { current: string; latest: string | null; available: boolean; installable: boolean; page: string; notes: string };
+
 export type Bridge = {
   key: { status(): Promise<KeyStatus>; set(key: string, baseUrl?: string): Promise<{ ok: boolean; error?: string; device?: string }>; clear(): Promise<unknown> };
   read(path: string): Promise<Result>;
@@ -20,6 +22,7 @@ export type Bridge = {
   onSessionGone(fn: () => void): Off;
   onCloseRequested(fn: (pending: number) => void): Off;
   quit(): Promise<unknown>;
+  update: { check(): Promise<UpdateInfo>; install(): Promise<unknown>; openPage(url: string): Promise<unknown> };
 };
 
 /** Subscribes synchronously-callable; the real Tauri listener attaches a moment later. */
@@ -59,6 +62,7 @@ const tauri: Bridge = {
   onSessionGone: fn => on("session:gone", () => fn()),
   onCloseRequested: fn => on<number>("close:requested", fn),
   quit: () => invoke("quit_now"),
+  update: { check: () => invoke("update_check"), install: () => invoke("update_install"), openPage: (url: string) => invoke("open_releases", { url }) },
 };
 
 const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;

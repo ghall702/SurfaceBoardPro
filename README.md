@@ -71,6 +71,23 @@ See `website-patch/LOVABLE-INSTRUCTIONS.md`. In short: User-Agent
   wasn't in the Lovable export. Copy the website's `src/assets/copilot-logo.svg` over it to use the real one.
 * A native C# rewrite is planned. The prompt for it is in `docs/NATIVE-REWRITE-PROMPT.md`.
 
+## Automatic updates
+
+Every successful push builds a GitHub release (`v1.0.<build number>`) with the installers attached.
+When the app opens (and from **Settings › Check for updates now**), it checks
+`github.com/ghall702/SurfaceBoardPro/releases/latest`. If there's a newer version, a card offers
+**Update now / Skip this version / Later**. Nothing installs without a click.
+
+Update now:
+1. Waits until every drawing has reached the website.
+2. Downloads the setup .exe for this machine (x64 or ARM64).
+3. Checks it against the SHA-256 that GitHub publishes, and refuses it if it doesn't match.
+4. Runs it passively, which replaces the app and reopens it. A lesson in progress reopens on its own.
+
+A portable copy opens the download page instead. Automatic checks can be turned off in Settings.
+
+The repository must be **public**, or the app can't see its releases.
+
 ## Building
 
 Every push to GitHub builds the Windows installers (x64 and arm64) in GitHub Actions. Download them

@@ -4,6 +4,8 @@ import { ProBoard, type ProInitial } from "@/components/whiteboard/pro-board";
 import { api, ApiError, bridge, toParticipant } from "@/lib/whiteboard/api";
 import { configureRealtime } from "@/lib/whiteboard/realtime";
 import type { Obj } from "@/lib/whiteboard/core";
+import { UpdateBanner } from "@/components/update-banner";
+import { checkOnStartup } from "@/lib/updates";
 
 type Phase = "loading" | "setup" | "offline" | "idle" | "board";
 
@@ -32,7 +34,7 @@ export function App() {
       setPhase("offline");
     }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); checkOnStartup(); }, [load]);
   // Can't reach the website: keep trying by itself.
   useEffect(() => { if (phase !== "offline") return; const i = setInterval(() => void load(), 5000); return () => clearInterval(i); }, [phase, load]);
   useEffect(() => bridge().onAuthInvalid(() => { setNote("The website stopped accepting this computer's key (it may have been revoked). Paste a new one — nothing you drew is lost."); setPhase("setup"); }), []);
@@ -40,9 +42,9 @@ export function App() {
     if (confirm(`${n} change${n === 1 ? " is" : "s are"} still being saved to the website.\n\nClose anyway? They're kept on this computer and sent next time you open Whiteboard Pro.`)) void bridge().quit();
   }), []);
 
-  if (phase === "board" && initial) return <ProBoard initial={initial} onEnded={why => { setInitial(null); setNote(why ?? null); setPhase("idle"); }} onSignOut={() => { setInitial(null); setPhase("setup"); }} />;
+  if (phase === "board" && initial) return <><ProBoard initial={initial} onEnded={why => { setInitial(null); setNote(why ?? null); setPhase("idle"); }} onSignOut={() => { setInitial(null); setPhase("setup"); }} /><UpdateBanner inLesson /></>;
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-background px-4">
+    <><UpdateBanner inLesson={false} /><div className="fixed inset-0 z-50 grid place-items-center bg-background px-4">
       <div className="w-full max-w-sm rounded-3xl bg-card p-8 text-center shadow-xl">
         <p className="font-display text-2xl font-semibold text-foreground">Whiteboard Pro</p>
         {note && phase !== "setup" && <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">{note}</p>}
@@ -60,7 +62,7 @@ export function App() {
         )}
       </div>
     </div>
-  );
+  </>);
 }
 
 function KeySetup({ note, onDone }: { note: string | null; onDone: () => void }) {
