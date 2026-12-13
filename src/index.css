@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 210 20% 95%;
+  --foreground: 222 47% 11%;
+  --card: 0 0% 100%;
+  --border: 214 32% 89%;
+  --primary: 221 83% 53%;
+  --primary-foreground: 0 0% 100%;
+  --muted: 210 40% 96%;
+  --muted-foreground: 215 16% 47%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+}
+* { border-color: hsl(var(--border)); }
+html, body, #root { height: 100%; }
+body {
+  margin: 0; font-family: Figtree, system-ui, sans-serif; background: #eef1f4; color: hsl(var(--foreground));
+  /* No page-wide pinch zoom or overscroll: two fingers zoom the board itself. */
+  touch-action: pan-x pan-y; overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+}
+input, textarea, select { -webkit-user-select: text; user-select: text; }
+
+/* "Feed to Copilot" button (stand-in for the website's copilot-glow style). */
+.copilot-glow {
+  color: #fff;
+  background: linear-gradient(90deg, #0ea5e9, #8b5cf6, #ec4899);
+  box-shadow: 0 0 0 0 rgba(139, 92, 246, 0.45), 0 6px 18px rgba(139, 92, 246, 0.35);
+}
+.copilot-glow:hover { filter: brightness(1.05); }
