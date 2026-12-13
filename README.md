@@ -64,15 +64,12 @@ See `website-patch/LOVABLE-INSTRUCTIONS.md`. In short: User-Agent
 
 ## Known differences from the website
 
-* **Split view / Hangman / Student tools** are sent live to pupils, but the device-key API can't save
-  them yet, so pupils may flip back. Fix: add `POST /split` to the website (see
-  `website-patch/LOVABLE-INSTRUCTIONS.md`).
-* **Calculator** isn't included: its source (`components/calculator`, `lib/calculator`) wasn't in the
-  Lovable export.
-* **Worksheets:** list, open, upload and insert all work. Deleting a worksheet, and saving an adjusted
-  question box, have to be done on the website (the API has no endpoints for them).
+* Split view, Hangman, Student tools, the Calculator, worksheet editing and deleting, and the
+  "Resize pages to fit" screen log all work and save through the device-key API.
 * Device keys are created on the website, not in the app.
-* The **Copilot logo** and the *Feed to Copilot* button glow are simple stand-ins, because `components/copilot/copilot-logo` and the `copilot-glow` style weren't in the Lovable export. Send them over and they can be swapped in.
+* The **Copilot logo** file (`src/assets/copilot-logo.svg`) is a placeholder, because the real one
+  wasn't in the Lovable export. Copy the website's `src/assets/copilot-logo.svg` over it to use the real one.
+* A native C# rewrite is planned. The prompt for it is in `docs/NATIVE-REWRITE-PROMPT.md`.
 
 ## Building
 

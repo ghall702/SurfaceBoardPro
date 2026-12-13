@@ -45,9 +45,11 @@ export const api = {
   async remove(ids: string[]) { for (const c of chunks(ids, 1000)) await write("POST", "/objects/delete", { ids: c }); },
   clearPage: (page: string) => write("POST", "/pages/clear", { page }),
   eyesOnMe: (on: boolean) => write("POST", "/eyes-on-me", { on }),
-  /** Needs the small website addition in website-patch/; without it split view is live-only (see README). */
   split: (data: Split) => write("POST", "/split", data),
   worksheets: () => get<{ worksheets: { id: string; title: string; questions: number; pages: number; createdAt: string }[] }>("/worksheets"),
   worksheet: (id: string) => get<{ id: string; title: string; method: string; pages: { w: number; h: number; url: string }[]; questions: never[] }>(`/worksheets/${encodeURIComponent(id)}`),
+  saveWorksheetQuestions: (id: string, questions: unknown[]) => now("POST", `/worksheets/${encodeURIComponent(id)}/questions`, { questions }),
+  deleteWorksheet: (id: string) => now("DELETE", `/worksheets/${encodeURIComponent(id)}`),
+  screenEvent: (kind: "fit" | "unfit", w: number, h: number) => write("POST", "/screen-events", { kind, w, h }),
   createWorksheet: (title: string, pages: unknown[]) => now<{ id: string; count: number; method: string; note?: string }>("POST", "/worksheets", { title, pages }),
 };

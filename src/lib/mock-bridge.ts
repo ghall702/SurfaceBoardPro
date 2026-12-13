@@ -39,6 +39,8 @@ export function mockBridge(): Bridge {
       case "POST /eyes-on-me": session.eyesOnMe = Boolean(body.on); return ok({ ok: true });
       case "POST /drawing": session.allLocked = !body.canDraw; return ok({ ok: true });
       case "GET /worksheets": return ok({ worksheets: [] });
+      case "POST /split": session.split = body; return ok({ ok: true });
+      case "POST /screen-events": return ok({ ok: true });
     }
     return fail(404, "not_found");
   }

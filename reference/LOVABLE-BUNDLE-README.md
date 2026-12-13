@@ -71,3 +71,9 @@ This bundle contains all source code, API handlers, real-time protocols, databas
 4. **Coordinate System**:
    - Default page is 1354 × 794 units (PAGE_W/PAGE_H in core.ts, mirrored in whiteboard.functions.ts). "Resize pages to fit" may give pages their own w/h; always use page.w ?? 1354, page.h ?? 794.
    - Coordinates are page units, origin top-left; scale to the screen. Rulers keep A4 scale (1123 units = 297 mm).
+
+## Also included (Dec 2026)
+- `src/components/copilot/copilot-logo.tsx` — the real Copilot logo used on the Worksheets and "Feed to Copilot" buttons.
+- `styles/copilot-glow.css` — the `.copilot-glow` button style extracted from `src/styles.css`.
+- `src/components/calculator/`, `src/lib/calculator/` — the Casio FX-85GT PLUS calculator (engine, tests, panel and realtime channel).
+- New API endpoints: POST /split, POST /screen-events, POST /worksheets/{id}/questions, DELETE /worksheets/{id} (see docs/WHITEBOARD-API.md). Only the ghwb_ device key grants access; User-Agent/X-GHT-Client are informational.

@@ -34,6 +34,10 @@ All responses are JSON with `Cache-Control: no-store`. Errors are `{ "error": st
 | POST `/objects/delete` | `{ ids }` (≤2000) | Deletes any objects (Pro can rub out pupils' ink) |
 | POST `/pages/clear` | `{ page }` | `{ removed: ids }` |
 | POST `/eyes-on-me` | `{ on }` | Pupils see "Listen & watch" and can't draw |
+| POST `/split` | `{ on, src, work, tools?, hm? }` — same rules as the website's split: `src`/`work` page ids (≤64 chars or null), `tools` `{ lasso, protractor, ruler, hangmanTyping?, zoom? }`, `hm` masked hangman only `{ pattern, wrong[], guessed[], misses, deaths, done }` or null | Sets the pupils' split view. Returns `{ ok: true }`; 409 `no_session` with no board |
+| POST `/screen-events` | `{ kind: "fit" \| "unfit", w, h }` (screen size in px, 1–20000) | Logs "Resize pages to fit" (`fit`) or reset (`unfit`) in the screen log with the resulting page size; device recorded as "Whiteboard Pro (<key label>)". Returns `{ ok: true }` |
+| POST `/worksheets/{id}/questions` | `{ questions: [{ number, parts[], pieces: [{ page, x, y, w, h }] }] }` (x/y/w/h are 0–1 fractions of the page, ≤80 questions, ≤10 pieces each) | Replaces the worksheet's question boxes, like the pencil editor. Returns `{ ok: true }`; 404 if unknown |
+| DELETE `/worksheets/{id}` | — | Deletes the worksheet and its stored page images. Returns `{ ok: true }` |
 | GET `/worksheets` | – | `{ worksheets: [{ id, title, questions, pages, createdAt }] }` |
 | GET `/worksheets/{id}` | – | `{ id, title, method, pages: [{ w, h, url }], questions }` — `url`s are signed for 10 minutes |
 | POST `/worksheets` | `{ title, pages: [{ jpeg: "data:image/jpeg;base64,…", w, h, items }] }` | `{ id, count, method, note }` |
@@ -99,3 +103,7 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json"
   -d '{"objects":[{"kind":"stroke","id":"k0a1b2c3d4e","page":"<pageId>","z":1765580000000,"pts":[[100,100,0.5],[300,200,0.6]],"color":"pattern:rainbow","width":4}]}' \
   https://georgehalltuition.com/api/public/whiteboard/objects
 ```
+
+
+## Browser checks and client identification
+The Windows app sends `User-Agent: GHTWhiteboardPro/1.0 (Windows; Surface Pen) WhiteboardProApp` and `X-GHT-Client: whiteboard-pro-windows`. These are informational only and never grant or bypass anything — anyone can copy them. `/api/public/whiteboard/*` applies no Edge or browser check; the only proof of access is a valid `Authorization: Bearer ghwb_…` device key. The Edge block on pupil pages is unchanged.

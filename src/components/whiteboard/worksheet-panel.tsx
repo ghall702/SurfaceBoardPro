@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, Loader2, Pencil, Upload, X } from "lucide-react";
+import { ArrowLeft, Check, Loader2, Pencil, Trash2, Upload, X } from "lucide-react";
 import { api } from "@/lib/whiteboard/api";
 import { cropQuestion, renderWorksheet } from "@/lib/whiteboard/worksheet";
 import type { Piece, Question } from "@/lib/whiteboard/worksheet-split";
@@ -9,11 +9,11 @@ type Row = { id: string; title: string; questions: number; pages: number; create
 
 /** Copilot worksheet panel: upload a PDF, then insert single questions (all parts, stitched across halves/pages) onto the board. */
 export function WorksheetPanel({ onInsert, onClose, initialFile }: { onInsert: (img: Blob) => Promise<void> | void; onClose: () => void; initialFile?: File | null }) {
-  // The device-key API can list, open and upload worksheets. Adjusted boxes are kept for this session only,
-  // and worksheets are deleted on the website (the API has no save-questions or delete endpoint).
   const list = useCallback(() => api.worksheets(), []);
   const get = ({ data }: { data: { id: string } }) => api.worksheet(data.id) as Promise<Sheet>;
   const create = ({ data }: { data: { title: string; pages: unknown[] } }) => api.createWorksheet(data.title, data.pages);
+  const save = ({ data }: { data: { id: string; questions: unknown[] } }) => api.saveWorksheetQuestions(data.id, data.questions);
+  const del = ({ data }: { data: { id: string } }) => api.deleteWorksheet(data.id);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -49,7 +49,7 @@ export function WorksheetPanel({ onInsert, onClose, initialFile }: { onInsert: (
   const fed = useRef<File | null>(null);
   useEffect(() => { if (initialFile && fed.current !== initialFile) { fed.current = initialFile; void upload(initialFile); } }); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const saveEdit = async (qs: Question[]) => { if (!sheet) return; setSheet({ ...sheet, questions: qs }); setEditing(null); };
+  const saveEdit = async (qs: Question[]) => { if (!sheet) return; setSheet({ ...sheet, questions: qs }); setEditing(null); await save({ data: { id: sheet.id, questions: qs } }); };
 
   return (
     <div className="fixed inset-y-0 right-0 z-[70] flex w-[min(30rem,100vw)] flex-col border-l bg-white shadow-2xl" onPointerDown={e => e.stopPropagation()}>
@@ -76,6 +76,7 @@ export function WorksheetPanel({ onInsert, onClose, initialFile }: { onInsert: (
                     <span className="block truncate text-sm font-semibold">{r.title}</span>
                     <span className="text-xs text-muted-foreground">{r.questions} questions · {r.pages} pages · Uploaded {fmtWhen(r.createdAt)}</span>
                   </button>
+                  <button aria-label={`Delete ${r.title}`} onClick={async () => { if (!confirm(`Delete "${r.title}"?`)) return; await del({ data: { id: r.id } }); void refresh(); }} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted"><Trash2 className="h-4 w-4" /></button>
                 </li>
               ))}
             </ul>

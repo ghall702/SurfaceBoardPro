@@ -6,8 +6,10 @@ import {
   Palette, Plus, ZoomIn, ZoomOut, Maximize2, Redo2, RotateCw, Ruler as RulerIcon, Shapes, Smartphone, Square, Circle, Triangle, Trash2, Type, Undo2, Users, WifiOff, X, Gamepad2, SlidersHorizontal,
 } from "lucide-react";
 import { BoardPage, type InputHandler } from "./board-page";
-import { ClipboardPaste, Settings as SettingsIcon, Slash, CloudUpload, HeartPulse } from "lucide-react";
+import { Calculator, ClipboardPaste, Settings as SettingsIcon, Slash, CloudUpload, HeartPulse } from "lucide-react";
 import { CopilotLogo } from "@/components/copilot/copilot-logo";
+import { CalcPanel } from "@/components/calculator/calc-panel";
+import { initialState as calcInit, isCalcState, press as calcPress } from "@/lib/calculator/engine";
 import { WorksheetPanel } from "./worksheet-panel";
 import { SettingsDialog } from "./settings-dialog";
 import { setGestureSink, onPenState, pen as penState } from "@/lib/whiteboard/pen";
@@ -17,7 +19,7 @@ import { HangmanView, guess as hmGuess, newGame as hmNew, mask as hmMask, type H
 import {
   LaserStore, LiveStore, PAGE_H, PAGE_W, bbox, compressImage, pw, ph, hitTest, pointInPoly, recognizeShape, scaleObj, translate, uid,
   type Bg, type BlinderObj, type BoxObj, type Obj, type Page, type Pt, type ShapeKind, type TextObj,
-  straightLine, HOLD_MS, HOLD_TOLERANCE, inLasso, PATTERN_PENS,
+  straightLine, HOLD_MS, HOLD_TOLERANCE, inLasso, PATTERN_PENS, patternStrokeColor, advancePattern, patternBase, parsePattern, patternColorAt,
 } from "@/lib/whiteboard/core";
 import { NetBar } from "./net-bar";
 import { joinChannel, makeQueue, send, type Msg } from "@/lib/whiteboard/realtime";
@@ -39,7 +41,7 @@ const setSplitFn = async ({ data }: { data: never }) => {
   const r = await api.split(data);
   if (r.status === 404 && !splitWarned) { splitWarned = true; window.dispatchEvent(new CustomEvent("wb-split-unsupported")); }
 };
-const logScreen = async (_: unknown) => {};
+const logScreen = async ({ data }: { data: { participantId: string; kind: "fit" | "unfit"; w: number; h: number } }) => api.screenEvent(data.kind, data.w, data.h);
 
 /** Heartbeat: the app checks in with the website this often, and resyncs if it was away. */
 export const HEARTBEAT_MS = 30_000;
@@ -114,6 +116,12 @@ export function ProBoard({ initial, onEnded, onSignOut }: { initial: ProInitial;
   const queue = useMemo(() => makeQueue(), []);
   const channels = useRef(new Map<string, RealtimeChannel>());
   const chOk = useRef(new Map<string, boolean>());
+  const [calc, setCalc] = useState(calcInit);
+  const calcRef = useRef(calc); calcRef.current = calc;
+  const [calcOn, setCalcOn] = useState(false);
+  const calcOnRef = useRef(calcOn); calcOnRef.current = calcOn;
+  const [calcDocked, setCalcDocked] = useState(true);
+  const calcDockedRef = useRef(calcDocked); calcDockedRef.current = calcDocked;
   const workspace = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const objRef = useRef(objects); objRef.current = objects;
@@ -322,9 +330,12 @@ export function ProBoard({ initial, onEnded, onSignOut }: { initial: ProInitial;
   const onStudentMsg = useCallback((pid: string, m: Msg) => {
     const p = partsRef.current.find(x => x.id === pid);
     if (!p) return;
+    if (m.t === "calc" && isCalcState(m.view)) { calcRef.current = m.view; setCalc(m.view); toAll({ t: "calc", view: m.view }, pid); return; }
     if (m.t === "ping") { send(channels.current.get(pid), { t: "pong", ts: m.ts }); return; }
     if (m.t === "pong") { setRtts(r => ({ ...r, [pid]: { rtt: Math.round(performance.now() - (m.ts as number)), at: Date.now() } })); return; }
     if (m.t === "orientation") {
+      send(channels.current.get(pid), { t: "calcon", on: calcOnRef.current, docked: calcDockedRef.current });
+      if (calcOnRef.current) send(channels.current.get(pid), { t: "calc", view: calcRef.current });
       if (m.vw && m.vh) setStudentSizes(s => ({ ...s, [pid]: { w: Number(m.vw), h: Number(m.vh) } }));
       if (lastView.current) send(channels.current.get(pid), { t: "view", view: lastView.current });
       setPortraitStudents(s => ({ ...s, [pid]: Boolean(m.portrait) })); if (!m.portrait) setDismissedPortrait(s => s.filter(id => id !== pid)); return; }
@@ -335,14 +346,15 @@ export function ProBoard({ initial, onEnded, onSignOut }: { initial: ProInitial;
         return;
       }
       // Always show George what the pupil is doing; only keep it when their pen is allowed (server re-checks the save).
-      const style = { color: p.color, width: p.width };
+      const mc = typeof m.color === "string" && patternBase(m.color) === p.color ? m.color : p.color;
+      const style = { color: mc, width: p.width };
       if (m.reset) live.remove(m.id as string);
       live.add(m.id as string, m.page as string, m.pts as Pt[], style);
       if (p.canDraw) toAll({ ...m, ...style, owner: pid }, pid);
       if (m.end && !p.canDraw) { setTimeout(() => live.remove(m.id as string), 1500); return; }
       if (m.end) {
         const ink = live.ink.get(m.id as string);
-        if (ink) setObjects(prev => prev.some(o => o.id === ink.id) ? prev : [...prev, { kind: "stroke", id: ink.id, page: ink.page, pts: ink.pts, color: p.color, width: p.width, z: Date.now(), owner: pid }]);
+        if (ink) setObjects(prev => prev.some(o => o.id === ink.id) ? prev : [...prev, { kind: "stroke", id: ink.id, page: ink.page, pts: ink.pts, color: mc, width: p.width, z: Date.now(), owner: pid }]);
         live.remove(m.id as string);
       }
     } else if (m.t === "erase") {
@@ -385,6 +397,7 @@ export function ProBoard({ initial, onEnded, onSignOut }: { initial: ProInitial;
       const ch = joinChannel(initial.channelFor.replace("{participantId}", pid), m => onStudentMsg(pid, m), ok => {
         chOk.current.set(pid, ok);
         setOnline([...chOk.current.values()].every(Boolean) && navigator.onLine);
+        if (ok) { send(ch, { t: "calcon", on: calcOnRef.current, docked: calcDockedRef.current }); if (calcOnRef.current) send(ch, { t: "calc", view: calcRef.current }); }
         if (ok && !first) send(ch, { t: "resync" });
         first = false;
       });
@@ -575,7 +588,7 @@ export function ProBoard({ initial, onEnded, onSignOut }: { initial: ProInitial;
     let lasso: Pt[] | null = null;
     let tapImage: Obj | null = null; // image under a lasso start: selected only if the lasso turns out to be a tap
     let lastSend = 0;
-    const style = () => { const s = styleRef.current; const hl = toolRef.current === "hl"; return { color: hl ? s.hlColor : s.color, width: hl ? s.width * 5 : s.width, hl }; };
+    const style = () => { const s = styleRef.current; const hl = toolRef.current === "hl"; return { color: hl ? s.hlColor : patternStrokeColor(s.color), width: hl ? s.width * 5 : s.width, hl }; };
     const flush = (end = false) => { if (!ink) return; if (ink.buf.length || end) toAll({ t: "ink", id: ink.id, page: pageId, pts: ink.buf, end, reset: ink.reset || undefined, owner: "pro", ...style() }); ink.buf = []; ink.reset = false; };
     // Hold-to-straighten (like Samsung Notes): keep the pen still for a moment and a roughly straight line snaps straight.
     const setInk = (pts: Pt[]) => { if (!ink) return; ink.pts = pts; ink.buf = [...pts]; ink.reset = true; live.remove(ink.id); live.add(ink.id, pageId, pts, style()); };
@@ -660,7 +673,8 @@ export function ProBoard({ initial, onEnded, onSignOut }: { initial: ProInitial;
       trail: () => {
         if (!ink || ink.hl || ink.straight) return null;
         const c = style().color;
-        return { color: c.startsWith("pattern:") ? (PATTERN_PENS.find(pp => `pattern:${pp.id}` === c)?.stops[0] ?? "#111827") : c, diameter: style().width * 1.2 };
+        const pat = parsePattern(c);
+        return { color: pat ? patternColorAt(pat.pen, pat.start) : c, diameter: style().width * 1.2 };
       },
       up: () => {
         if (ink) {
@@ -668,7 +682,7 @@ export function ProBoard({ initial, onEnded, onSignOut }: { initial: ProInitial;
           const s = style(); const k = ink;
           let obj: Obj = { kind: "stroke", id: k.id, page: pageId, pts: k.pts, color: s.color, width: s.width, hl: s.hl, z: Date.now(), owner: "pro" };
           const shape = toolRef.current === "shapes" ? recognizeShape(k.pts, styleRef.current.color, styleRef.current.width, pageId, Date.now()) : null;
-          if (shape) obj = shape;
+          if (shape) obj = shape; else advancePattern(s.color, k.pts);
           toAll({ t: "ink", id: k.id, page: pageId, pts: k.straight ? k.pts : k.buf, end: true, reset: (k.straight || k.reset) || undefined, discard: !!shape, owner: "pro", ...s });
           ink = null;
           live.remove(k.id);
@@ -879,7 +893,7 @@ export function ProBoard({ initial, onEnded, onSignOut }: { initial: ProInitial;
   );
 
   return (
-    <div ref={workspace} className="fixed inset-0 z-50 flex min-w-0 flex-col bg-background" onDragOver={e => e.preventDefault()} onDrop={onDrop} onPointerDown={() => { setImageMenu(null); setToolsMenu(false); }} onContextMenu={e => e.preventDefault()}>
+    <div ref={workspace} style={{ right: calcOn && calcDocked ? "25%" : 0 }} className="fixed inset-0 z-50 flex min-w-0 flex-col bg-background" onDragOver={e => e.preventDefault()} onDrop={onDrop} onPointerDown={() => { setImageMenu(null); setToolsMenu(false); }} onContextMenu={e => e.preventDefault()}>
       {worksheets && <WorksheetPanel initialFile={wsFile} onClose={() => { setWorksheets(false); setWsFile(null); }} onInsert={b => insertImage(b)} />}
       {keysOpen && <SettingsDialog onClose={() => setKeysOpen(false)} onSignOut={onSignOut} />}
       {confirmClear && (
@@ -1001,6 +1015,7 @@ export function ProBoard({ initial, onEnded, onSignOut }: { initial: ProInitial;
             </div>
           )}
         </div>
+        <button title="Calculator" aria-label="Calculator" onClick={() => { const on = !calcOn; setCalcOn(on); toAll({ t: "calcon", on, docked: calcDocked }); if (on) toAll({ t: "calc", view: calcRef.current }); }} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-lg ${calcOn ? "bg-primary text-primary-foreground" : "bg-white text-foreground hover:bg-muted"}`}><Calculator className="h-3.5 w-3.5" />Calculator</button>
         <button title="Eyes on me" aria-label="Eyes on me" onClick={toggleEyesOnMe} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-lg ${eyesOnMe ? "bg-primary text-primary-foreground" : "bg-white text-foreground hover:bg-muted"}`}>
           {eyesOnMe ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />} Eyes on me
         </button>
@@ -1051,6 +1066,7 @@ export function ProBoard({ initial, onEnded, onSignOut }: { initial: ProInitial;
         <button onClick={() => setEnding(1)} className="rounded-full border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-600 shadow-lg hover:bg-red-50">End session</button>
       </div>
 
+      {calcOn && <CalcPanel title="Calculator · pupils see this" docked={calcDocked} onToggleDock={() => { const docked = !calcDocked; setCalcDocked(docked); toAll({ t: "calcon", on: true, docked }); }} state={calc} onPress={id => { const n = calcPress(calcRef.current, id, "george"); calcRef.current = n; setCalc(n); toAll({ t: "calc", view: n }); }} onClear={() => { const n = { ...calcRef.current, keys: [] }; calcRef.current = n; setCalc(n); toAll({ t: "calc", view: n }); }} onClose={() => { setCalcOn(false); toAll({ t: "calcon", on: false }); }} />}
       {/* Workspace */}
       {splitView.on && (() => { const srcPage = pages.find(p => p.id === splitView.src); const halfScale = Math.min((cw / 2 - 48) / pw(curPage), (sh - 136) / ph(curPage), 1.3) * zoom; const isHm = splitView.src === "hangman"; return (
         <div className="flex flex-1 items-center justify-center gap-3 overflow-auto px-3 pb-14 pt-20">
@@ -1198,6 +1214,7 @@ export function ProBoard({ initial, onEnded, onSignOut }: { initial: ProInitial;
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-1">
                 {COLORS.map(c => <button key={c} aria-label={`Student colour ${c}`} onClick={() => patchPart(p.id, { color: c })} className={`h-6 w-6 rounded-full border-2 ${p.color === c ? "border-foreground" : "border-white"}`} style={{ background: c }} />)}
+                {PATTERN_PENS.map(pp => <button key={pp.id} title={`Student ${pp.label}`} aria-label={`Student ${pp.label}`} onClick={() => patchPart(p.id, { color: `pattern:${pp.id}` })} className={`h-6 w-6 rounded-full border-2 ${p.color === `pattern:${pp.id}` ? "border-foreground" : "border-white"}`} style={{ background: pp.swatch }} />)}
               </div>
               <div className="mt-2 flex items-center gap-2 text-xs">
                 <span>Thickness</span>

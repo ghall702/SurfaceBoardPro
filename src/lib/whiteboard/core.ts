@@ -251,7 +251,7 @@ function strokePath(pts: Pt[], width: number, hl?: boolean, last = true) {
 export type PatternPen = { id: string; label: string; stops: string[]; swatch: string; period: number; sparkle?: boolean };
 // Colours run ALONG the stroke (by distance drawn) and loop, like the 2021 Microsoft Whiteboard pattern pens.
 export const PATTERN_PENS: PatternPen[] = [
-  { id: "rainbow", label: "Rainbow pen", period: 150, sparkle: true, stops: ["#16a34a", "#0ea5e9", "#2563eb", "#7c3aed", "#db2777", "#f97316", "#eab308", "#16a34a"], swatch: "conic-gradient(#16a34a,#0ea5e9,#2563eb,#7c3aed,#db2777,#f97316,#eab308,#16a34a)" },
+  { id: "rainbow", label: "Rainbow pen", period: 150, sparkle: true, stops: ["#dc2626", "#f97316", "#eab308", "#16a34a", "#0ea5e9", "#2563eb", "#7c3aed", "#db2777", "#dc2626"], swatch: "conic-gradient(#16a34a,#0ea5e9,#2563eb,#7c3aed,#db2777,#f97316,#eab308,#16a34a)" },
   { id: "green", label: "Green pattern pen", period: 120, sparkle: true, stops: ["#065f46", "#16a34a", "#84cc16", "#16a34a", "#065f46"], swatch: "linear-gradient(135deg,#065f46,#16a34a,#84cc16,#16a34a)" },
   { id: "lavender", label: "Lavender galaxy pen", period: 170, sparkle: true, stops: ["#9d2f8f", "#5b4a8b", "#3f3d6e", "#5aa6b5", "#5b4a8b", "#9d2f8f"], swatch: "linear-gradient(135deg,#9d2f8f,#5b4a8b,#5aa6b5)" },
   { id: "mint", label: "Mint galaxy pen", period: 170, sparkle: true, stops: ["#5fb3b8", "#9ad7c0", "#c9e8d8", "#9aa0b4", "#5fb3b8"], swatch: "linear-gradient(135deg,#5fb3b8,#c9e8d8,#9aa0b4)" },
@@ -266,12 +266,32 @@ export function patternColorAt(pen: PatternPen, d: number) {
   const a = hex(pen.stops[i]!), b = hex(pen.stops[Math.min(i + 1, pen.stops.length - 1)]!);
   return `rgb(${a.map((v, k) => Math.round(v + (b[k]! - v) * f)).join(",")})`;
 }
+/** Pattern colours are "pattern:<id>" or "pattern:<id>@<start distance>", so each stroke carries on where the last one ended. */
+export function parsePattern(color: string): { pen: PatternPen; start: number } | null {
+  if (!color.startsWith("pattern:")) return null;
+  const [id, at] = color.slice(8).split("@");
+  const pen = PATTERN_PENS.find(p => p.id === id);
+  return pen ? { pen, start: Number(at) || 0 } : null;
+}
+export const patternBase = (color: string) => color.split("@")[0]!;
+const patternNext = new Map<string, number>();
+/** Colour to draw the next stroke with: pattern pens resume from where this device's last stroke of that pen ended. */
+export function patternStrokeColor(color: string) {
+  const pat = parsePattern(color); if (!pat) return color;
+  const base = patternBase(color); return `${base}@${Math.round(patternNext.get(base) ?? 0)}`;
+}
+/** Records where a finished pattern stroke ended so the next stroke continues the colour cycle. */
+export function advancePattern(color: string, pts: Pt[]) {
+  const pat = parsePattern(color); if (!pat) return;
+  let d = pat.start; for (let i = 1; i < pts.length; i++) d += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
+  patternNext.set(patternBase(color), d % pat.pen.period);
+}
 /** Paints a pattern stroke: clip to the ink shape, colour it segment by segment along its length, add fixed sparkles. */
-function drawPattern(ctx: CanvasRenderingContext2D, pen: PatternPen, pts: Pt[], path: Path2D, width: number) {
+function drawPattern(ctx: CanvasRenderingContext2D, pen: PatternPen, pts: Pt[], path: Path2D, width: number, start = 0) {
   ctx.save(); ctx.clip(path);
   ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.lineWidth = width * 3 + 10;
-  let d = 0;
-  if (pts.length === 1) { ctx.fillStyle = patternColorAt(pen, 0); ctx.fill(path); }
+  let d = start;
+  if (pts.length === 1) { ctx.fillStyle = patternColorAt(pen, start); ctx.fill(path); }
   for (let i = 1; i < pts.length; i++) {
     const p = pts[i - 1]!, q = pts[i]!; const seg = Math.hypot(q[0] - p[0], q[1] - p[1]);
     ctx.strokeStyle = patternColorAt(pen, d + seg / 2);
@@ -295,8 +315,8 @@ export function drawInk(ctx: CanvasRenderingContext2D, pts: Pt[], color: string,
   ctx.save();
   if (hl) { ctx.globalAlpha = 0.35; ctx.globalCompositeOperation = "multiply"; }
   const path = strokePath(pts, width, hl, last);
-  const pen = color.startsWith("pattern:") ? PATTERN_PENS.find(p => p.id === color.slice(8)) : undefined;
-  if (pen && pts.length) drawPattern(ctx, pen, pts, path, width);
+  const pat = parsePattern(color);
+  if (pat && pts.length) drawPattern(ctx, pat.pen, pts, path, width, pat.start);
   else { ctx.fillStyle = color.startsWith("pattern:") ? "#111827" : color; ctx.fill(path); }
   ctx.restore();
 }
