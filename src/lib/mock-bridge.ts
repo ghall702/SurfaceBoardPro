@@ -15,7 +15,12 @@ export function mockBridge(): Bridge {
 
   const ok = (body: unknown, status = 200): Result => ({ status, body });
   const fail = (status: number, code: string): Result => ({ status, body: { error: code, code } });
+  // Test controls: __mockParts (pupils), __mockOffline (no internet), localStorage "wb-mock-rt" (realtime server).
+  const w = window as unknown as { __mockParts?: Any[]; __mockOffline?: boolean };
+  const parts = () => w.__mockParts ?? [];
+  const rtUrl = () => localStorage.getItem("wb-mock-rt") ?? "http://127.0.0.1:9";
   function handle(method: string, path: string, body: Any = {}): Result {
+    if (w.__mockOffline) return { status: 0, body: { error: "offline", code: "offline" } };
     log.push({ method, path, body });
     if (!key) return fail(401, "unauthorized");
     const route = `${method} ${path.replace(/^\/participants\/[^/]+/, "/participants/:id")}`;
@@ -30,8 +35,8 @@ export function mockBridge(): Bridge {
     if (route === "DELETE /session") { session = null; objects.clear(); return ok({ ok: true }); }
     if (!session) return fail(409, "no_session");
     switch (route) {
-      case "GET /state": return ok({ sessionId: session.id, pages: session.pages, currentPage: session.currentPage, allLocked: session.allLocked, eyesOnMe: session.eyesOnMe, split: session.split, objects: [...objects.values()], participants: [], realtime: { url: "http://127.0.0.1:9", anonKey: "mock", event: "m", channelFor: "wb-mock-{participantId}" } });
-      case "GET /participants": return ok({ participants: [] });
+      case "GET /state": return ok({ sessionId: session.id, pages: session.pages, currentPage: session.currentPage, allLocked: session.allLocked, eyesOnMe: session.eyesOnMe, split: session.split, objects: [...objects.values()], participants: parts(), realtime: { url: rtUrl(), anonKey: "mock", event: "m", channelFor: "wb-mock-{participantId}" } });
+      case "GET /participants": return ok({ participants: parts() });
       case "POST /objects": for (const o of body.objects as Any[]) objects.set(o.id as string, o); return ok({ ok: true });
       case "POST /objects/delete": for (const id of body.ids as string[]) objects.delete(id); return ok({ ok: true });
       case "PUT /pages": session.pages = body.pages as Any[]; return ok({ ok: true });

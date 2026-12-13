@@ -125,6 +125,11 @@ export function ProBoard({ initial, onEnded, onSignOut }: { initial: ProInitial;
   const workspace = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const objRef = useRef(objects); objRef.current = objects;
+  // Read-only view for the automated sync tests (browser test mode only; absent in the Windows app).
+  useEffect(() => {
+    if ("__TAURI_INTERNALS__" in window) return;
+    (window as unknown as { __wbDebug: unknown }).__wbDebug = { objects: () => objRef.current, live: () => [...live.ink.keys()] };
+  }, [live]);
   const partsRef = useRef(parts); partsRef.current = parts;
   const curRef = useRef(current); curRef.current = current;
   const pagesRef = useRef(pages); pagesRef.current = pages;
